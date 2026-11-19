@@ -3,11 +3,14 @@
 
 class Configuracion:
     def __init__(self):
-        # Valores por defecto
-        self.intentos_por_bloque = 5
-        self.pausa_corta_ms = 5 * 1000  # 1 minuto
-        self.pausa_larga_ms = 5 * 1000  # 2 minutos
+        # Valores del protocolo experimental
+        self.intentos_por_bloque = 25
+        self.pausa_corta_ms = 60 * 1000  # 1 minuto (entre los dos bloques de un juego)
+        self.pausa_larga_ms = 120 * 1000  # 2 minutos (entre un juego y el otro)
         self.color_fondo = "#FAFAFA"
+
+        # Fase de familiarización: intentos de práctica por juego (no se registran en el CSV)
+        self.intentos_familiarizacion = 10
 
         # Variables independientes de tamaño
         self.radio_pelota = 21  # Para Recolección

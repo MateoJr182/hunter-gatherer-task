@@ -9,3 +9,8 @@ analisis/
 __pycache__/
 *.pyc
 .DS_Store
+
+# PyInstaller (ejecutable)
+build/
+dist/
+*.spec

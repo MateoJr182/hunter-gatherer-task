@@ -1,4 +1,7 @@
 # vistas_ui.py
+import os
+import subprocess
+import sys
 import time
 import tkinter as tk
 
@@ -12,6 +15,8 @@ class PantallaBienvenida(tk.Frame):
         self.controlador = controlador
         self.config_app = config_app
         self.genero_var = tk.StringVar(value="M")
+        # Sin valor por defecto: el participante debe elegir explícitamente
+        self.dispositivo_var = tk.StringVar(value="")
         self.construir_ui()
 
     def construir_ui(self):
@@ -26,10 +31,10 @@ class PantallaBienvenida(tk.Frame):
         tk.Label(
             centro, text="Experimento de cognición visoespacial",
             font=tema.fuente(13), bg=tema.FONDO, fg=tema.TEXTO_SUAVE,
-        ).pack(pady=(4, 26))
+        ).pack(pady=(4, 20))
 
         card = tarjeta(centro)
-        card.pack(ipadx=40, ipady=24)
+        card.pack(ipadx=40, ipady=16)
 
         tk.Label(
             card, text="ID del participante", font=tema.fuente(11),
@@ -53,13 +58,25 @@ class PantallaBienvenida(tk.Frame):
             font=tema.fuente(11), bg=tema.TARJETA, fg=tema.TEXTO_SUAVE,
         ).pack(pady=(0, 2))
         self.campo_horas = CampoTexto(card, ancho=8)
-        self.campo_horas.pack()
+        self.campo_horas.pack(pady=(0, 18))
         self.campo_horas.entry.bind("<Return>", lambda e: self.iniciar())
-        self.campo_horas.entry.bind("<Key>", lambda e: self.error_horas.config(text=""))
-        self.error_horas = tk.Label(
+        self.campo_horas.entry.bind("<Key>", lambda e: self.error.config(text=""), add="+")
+
+        # Covariable: el dispositivo de entrada influye en la latencia (sobre todo en Caza)
+        tk.Label(
+            card, text="¿Con qué jugarás?", font=tema.fuente(11),
+            bg=tema.TARJETA, fg=tema.TEXTO_SUAVE,
+        ).pack(pady=(0, 6))
+        Segmentado(
+            card, self.dispositivo_var, [("Mouse", "mouse"), ("Touchpad", "touchpad")]
+        ).pack()
+        self.dispositivo_var.trace_add("write", lambda *a: self.error.config(text=""))
+
+        self.error = tk.Label(
             card, text="", font=tema.fuente(10), bg=tema.TARJETA, fg="#D9534F",
+            justify="center",
         )
-        self.error_horas.pack(pady=(2, 10))
+        self.error.pack(pady=(6, 8))
 
         Boton(card, "Iniciar experimento", self.iniciar).pack(pady=(0, 6))
 
@@ -76,15 +93,22 @@ class PantallaBienvenida(tk.Frame):
         nombre = self.campo_nombre.get().strip()
         genero = self.genero_var.get()
         horas = self._leer_horas()
+        dispositivo = self.dispositivo_var.get()
+        errores = []
         if not nombre:
             self.campo_nombre.marcar_error()
         if horas is None:
             self.campo_horas.marcar_error()
-            self.error_horas.config(text="Ingresa un número entre 0 y 168 (ej: 10 o 7,5)")
-        if not nombre or horas is None:
+            errores.append("Horas: ingresa un número entre 0 y 168 (ej: 10 o 7,5)")
+        if not dispositivo:
+            errores.append("Indica si jugarás con mouse o touchpad")
+        self.error.config(text="\n".join(errores))
+        if not nombre or horas is None or not dispositivo:
             return
         self.pack_forget()
-        self.controlador.iniciar_participante(nombre, genero, self.config_app, horas)
+        self.controlador.iniciar_participante(
+            nombre, genero, self.config_app, horas, dispositivo
+        )
 
     def _leer_horas(self):
         """Devuelve las horas como número (acepta coma decimal) o None si no es válido."""
@@ -105,6 +129,7 @@ class VentanaConfiguracion(tk.Toplevel):
     # (etiqueta, atributo de Configuracion, mínimo, máximo, divisor ms -> s)
     CAMPOS = [
         ("Intentos por bloque", "intentos_por_bloque", 2, 100, None),
+        ("Intentos de práctica por juego", "intentos_familiarizacion", 1, 50, None),
         ("Pausa corta (segundos)", "pausa_corta_ms", 1, 300, 1000),
         ("Pausa larga (segundos)", "pausa_larga_ms", 1, 600, 1000),
         ("Tamaño frutos · Recolección", "radio_pelota", 5, 100, None),
@@ -166,6 +191,80 @@ class VentanaConfiguracion(tk.Toplevel):
             valor = max(minimo, min(maximo, valor))  # mantiene el valor dentro de rango
             setattr(self.config_app, attr, valor * factor if factor else valor)
         self.destroy()
+
+
+class PantallaPregunta(tk.Frame):
+    """Pregunta de sí/no a pantalla completa, con el mismo estilo que el resto de menús."""
+
+    def __init__(self, parent, pregunta, detalle, al_si, al_no):
+        super().__init__(parent, bg=tema.FONDO)
+        centro = tk.Frame(self, bg=tema.FONDO)
+        centro.place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(
+            centro, text=pregunta, font=tema.fuente(26, "bold"), bg=tema.FONDO,
+            fg=tema.TEXTO, wraplength=760, justify="center",
+        ).pack()
+        tk.Label(
+            centro, text=detalle, font=tema.fuente(13), bg=tema.FONDO,
+            fg=tema.TEXTO_SUAVE, wraplength=640, justify="center",
+        ).pack(pady=(8, 34))
+
+        fila = tk.Frame(centro, bg=tema.FONDO)
+        fila.pack()
+        # Mismo estilo para ambas opciones, para no inducir la respuesta
+        for texto, comando in (("Sí", al_si), ("No", al_no)):
+            boton = Boton(fila, texto, comando, tam=16, padx=10, pady=12)
+            boton.config(width=7)
+            boton.pack(side=tk.LEFT, padx=14)
+
+
+class PantallaInicioExperimento(tk.Frame):
+    """Aviso previo al experimento real: desde aquí las respuestas se registran."""
+
+    def __init__(self, parent, titulo, config, al_comenzar):
+        super().__init__(parent, bg=tema.FONDO)
+        centro = tk.Frame(self, bg=tema.FONDO)
+        centro.place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(
+            centro, text=titulo, font=tema.fuente(28, "bold"), bg=tema.FONDO, fg=tema.TEXTO,
+        ).pack()
+        tk.Label(
+            centro, text="Ahora comienza el experimento", font=tema.fuente(14),
+            bg=tema.FONDO, fg=tema.TEXTO_SUAVE,
+        ).pack(pady=(6, 24))
+
+        card = tarjeta(centro)
+        card.pack(ipadx=30)
+        tk.Frame(card, height=14, bg=tema.TARJETA).pack()
+        puntos = [
+            f"Jugarás los 2 juegos, {config.total_intentos_por_juego} intentos cada uno.",
+            "Habrá descansos automáticos entre bloques y entre juegos.",
+            "Desde ahora tus respuestas se registran.",
+            "Responde lo más rápido y preciso que puedas.",
+        ]
+        for texto in puntos:
+            tk.Label(
+                card, text="•  " + texto, font=tema.fuente(13), bg=tema.TARJETA,
+                fg=tema.TEXTO, anchor="w", justify="left",
+            ).pack(fill=tk.X, padx=26, pady=5)
+        tk.Frame(card, height=14, bg=tema.TARJETA).pack()
+
+        Boton(centro, "Comenzar experimento", al_comenzar).pack(pady=(30, 0))
+
+
+def abrir_en_explorador(ruta):
+    """Abre la carpeta del archivo (en Windows, con el archivo seleccionado)."""
+    try:
+        if sys.platform == "win32":
+            subprocess.Popen(["explorer", "/select,", os.path.normpath(ruta)])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", ruta])
+        else:
+            subprocess.Popen(["xdg-open", os.path.dirname(ruta) or "."])
+    except OSError:
+        pass
 
 
 class PantallaDescanso(tk.Frame):
@@ -242,7 +341,7 @@ class PantallaDescanso(tk.Frame):
 class PantallaFin(tk.Frame):
     NOMBRES = {"recoleccion": "Recolección", "caza": "Caza"}
 
-    def __init__(self, parent, callback_reinicio, resumen):
+    def __init__(self, parent, callback_reinicio, resumen, ruta_csv=None, pedir_envio=False):
         super().__init__(parent, bg=tema.FONDO)
 
         centro = tk.Frame(self, bg=tema.FONDO)
@@ -255,7 +354,29 @@ class PantallaFin(tk.Frame):
         tk.Label(
             centro, text="Los datos fueron guardados en formato CSV. ¡Gracias por participar!",
             font=tema.fuente(12), bg=tema.FONDO, fg=tema.TEXTO_SUAVE,
-        ).pack(pady=(4, 28))
+        ).pack(pady=(4, 28 if not ruta_csv else 16))
+
+        if ruta_csv:
+            # Ruta visible y botón para abrir la carpeta: el participante debe poder
+            # encontrar el archivo para enviarlo junto a su consentimiento.
+            if pedir_envio:
+                tk.Label(
+                    centro,
+                    text="Envía este archivo al investigador junto con tu consentimiento informado:",
+                    font=tema.fuente(12, "bold"), bg=tema.FONDO, fg=tema.TEXTO,
+                ).pack()
+            tk.Label(
+                centro, text=os.path.basename(ruta_csv), font=tema.fuente(13, "bold"),
+                bg=tema.FONDO, fg=tema.AZUL,
+            ).pack(pady=(4, 0))
+            tk.Label(
+                centro, text=os.path.dirname(ruta_csv), font=tema.fuente(10),
+                bg=tema.FONDO, fg=tema.TEXTO_SUAVE, wraplength=760,
+            ).pack()
+            Boton(
+                centro, "Abrir carpeta de resultados", lambda: abrir_en_explorador(ruta_csv),
+                estilo="suave", tam=11, padx=18, pady=7,
+            ).pack(pady=(8, 22))
 
         fila = tk.Frame(centro, bg=tema.FONDO)
         fila.pack()
