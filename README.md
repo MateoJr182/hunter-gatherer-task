@@ -27,7 +27,7 @@ Requires **Python 3.x** and the standard `tkinter` library. No external dependen
 3. Access the settings menu from the initial screen to configure stimulus size, target velocity, trials per block and practice trials before registering a participant.
 
 ## Session Flow & Familiarization Phase
-The registration form also asks which input device the participant will use (`Dispositivo`: mouse / touchpad), since it affects latency, especially in the hunting task. After registration, the participant is asked whether they have played these games before:
+The registration form records the participant's biological sex (`Sexo_Biologico`: F / M) and asks which input device the participant will use (`Dispositivo`: mouse / touchpad), since it affects latency, especially in the hunting task. After registration, the participant is asked whether they have played these games before:
 * **No** → the familiarization phase starts automatically.
 * **Yes** → they choose whether to do the familiarization phase.
 
@@ -46,4 +46,14 @@ To comply with strict data privacy standards, all participant records and statis
 
 Outputs are generated locally as individual resultados_[ID].csv files, structuring the data as follows for subsequent T-test and correlation analysis:
    ```bash
-ID_Participante | Genero | Semilla | Juego | Bloque | Intento | Precision | Latencia_ms | Horas_Juego_Semana | Dispositivo | Practica
+ID_Participante | Sexo_Biologico | Semilla | Juego | Bloque | Intento | Precision | Latencia_ms | Horas_Juego_Semana | Dispositivo | Practica | Color | Color_Distractor | Color_Objetivo | Velocidad_px_s | Vel_X_px_s | Vel_Y_px_s
+   ```
+
+Stimulus columns are filled only for the game of that row:
+* **Gathering:** `Color` (rojo, azul, morado, naranja, verde) and the hex codes of the distractor and target fruits.
+* **Hunting:** initial bird speed in px/s: `Velocidad_px_s` (magnitude), `Vel_X_px_s` (horizontal, negative = left; the sign flips when it bounces) and `Vel_Y_px_s` (upward speed, which determines how long the bird stays on screen).
+
+## Calibrated Colour Palette (Gathering)
+The original colour pairs had very unequal perceptual differences (CIEDE2000: purple 9.2, red 11.8, blue 19.8 with almost no lightness change, orange 28.1, green 29.7), so some colours were much easier than others. `colores.py` now defines all five colours with the same CIELAB lightness (L* = 62) and chroma (C* = 50), changing only hue. The target is the same colour but darker, with the lightness difference that yields the same ΔE00 for every colour (default 9, adjustable in the settings menu, range 3–15). Measured on the final 8-bit colours, ΔE00 ranges from 8.98 to 9.22.
+
+Varying only lightness keeps the theoretical difficulty identical across colours, remains visible on small targets (hue/saturation differences, especially in blues, are poorly perceived at this size) and is equally visible to colour-blind participants. The palette keeps five options in the same order, so each participant ID still gets the same trial sequence (same colour family, positions and bird trajectories).

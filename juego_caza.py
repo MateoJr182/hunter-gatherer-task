@@ -34,6 +34,7 @@ class JuegoCaza(tk.Frame):
         self.resultado_tiro = None
         self.latencia_tiro = 0
         self.ultimo_vuelo = 0
+        self.estimulo = {}
 
         self.canvas.bind("<Button-1>", self.registrar_disparo)
         self.canvas.bind("<Motion>", self.apuntar_lanza)
@@ -81,6 +82,14 @@ class JuegoCaza(tk.Frame):
             random.choice([-vel_base, -(vel_base - 1), vel_base - 1, vel_base]) * 60
         )
         self.vel_y_sec = -random.uniform(vel_base + 2, vel_base + 6) * 60
+        # Velocidad inicial del ave (px/s), registrada en el CSV para analizar el desempeño
+        # por velocidad. Vel_X: negativa = hacia la izquierda (cambia de signo al rebotar).
+        # Vel_Y: positiva = hacia arriba (determina cuánto tiempo está el ave en pantalla).
+        self.estimulo = {
+            "velocidad": round(math.hypot(self.vel_x_sec, self.vel_y_sec), 1),
+            "vel_x": round(self.vel_x_sec, 1),
+            "vel_y": round(-self.vel_y_sec, 1),
+        }
 
         self.dibujar_sprite_nativo(x_inicial, y_inicial)
         self.canvas.tag_lower("presa", "pasto")
@@ -348,7 +357,7 @@ class JuegoCaza(tk.Frame):
         else:
             self.canvas.delete("lanza")
             self.canvas.delete("impacto_anillo")
-            self.controlador.registrar_resultado(1, self.latencia_tiro)
+            self.controlador.registrar_resultado(1, self.latencia_tiro, self.estimulo)
 
     def registrar_escape_limite(self):
         if self.intento_finalizado:
@@ -361,7 +370,7 @@ class JuegoCaza(tk.Frame):
 
         if self.lanza_lanzada:
             # El usuario disparó y falló. Registramos el tiempo que demoró en disparar.
-            self.controlador.registrar_resultado(0, self.latencia_tiro)
+            self.controlador.registrar_resultado(0, self.latencia_tiro, self.estimulo)
         else:
             # El usuario nunca disparó (se le escapó directo). Penalización máxima.
-            self.controlador.registrar_resultado(0, 3000.0)
+            self.controlador.registrar_resultado(0, 3000.0, self.estimulo)

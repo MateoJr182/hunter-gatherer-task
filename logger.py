@@ -63,11 +63,16 @@ def _nombre_seguro(texto):
 
 
 ENCABEZADO = [
-    "ID_Participante", "Genero", "Semilla", "Juego", "Bloque", "Intento", "Precision",
+    "ID_Participante", "Sexo_Biologico", "Semilla", "Juego", "Bloque", "Intento", "Precision",
     "Latencia_ms", "Horas_Juego_Semana",
     "Dispositivo",  # mouse / touchpad
     "Practica",  # 1 = completó la fase de familiarización, 0 = no la hizo
+    # Estímulo de cada intento (vacío en las filas del otro juego)
+    "Color", "Color_Distractor", "Color_Objetivo",  # Recolección
+    "Velocidad_px_s", "Vel_X_px_s", "Vel_Y_px_s",  # Caza (velocidad inicial del ave)
 ]
+
+CAMPOS_ESTIMULO = ["color", "color_distractor", "color_objetivo", "velocidad", "vel_x", "vel_y"]
 
 
 def _leer_encabezado(ruta):
@@ -97,9 +102,11 @@ class Logger:
             with open(self.filename, mode='w', newline='', encoding='utf-8') as file:
                 csv.writer(file).writerow(ENCABEZADO)
 
-    def registrar(self, p_id, genero, semilla, juego, bloque, intento, precision, latencia,
-                  horas_juego="", dispositivo="", practica=""):
+    def registrar(self, p_id, sexo, semilla, juego, bloque, intento, precision, latencia,
+                  horas_juego="", dispositivo="", practica="", estimulo=None):
+        estimulo = estimulo or {}
         with open(self.filename, mode='a', newline='', encoding='utf-8') as file:
             writer = csv.writer(file)
-            writer.writerow([p_id, genero, semilla, juego, bloque, intento, precision,
-                             round(latencia, 2), horas_juego, dispositivo, practica])
+            writer.writerow([p_id, sexo, semilla, juego, bloque, intento, precision,
+                             round(latencia, 2), horas_juego, dispositivo, practica]
+                            + [estimulo.get(campo, "") for campo in CAMPOS_ESTIMULO])

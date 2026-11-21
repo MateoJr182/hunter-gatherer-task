@@ -14,8 +14,8 @@ class PantallaBienvenida(tk.Frame):
         super().__init__(root, bg=tema.FONDO)
         self.controlador = controlador
         self.config_app = config_app
-        self.genero_var = tk.StringVar(value="M")
-        # Sin valor por defecto: el participante debe elegir explícitamente
+        # Sin valores por defecto: el participante debe elegir explícitamente
+        self.sexo_var = tk.StringVar(value="")
         self.dispositivo_var = tk.StringVar(value="")
         self.construir_ui()
 
@@ -46,12 +46,13 @@ class PantallaBienvenida(tk.Frame):
         self.campo_nombre.focus()
 
         tk.Label(
-            card, text="Género", font=tema.fuente(11),
+            card, text="Sexo biológico", font=tema.fuente(11),
             bg=tema.TARJETA, fg=tema.TEXTO_SUAVE,
         ).pack(pady=(0, 6))
         Segmentado(
-            card, self.genero_var, [("Femenino", "F"), ("Masculino", "M")]
+            card, self.sexo_var, [("Femenino", "F"), ("Masculino", "M")]
         ).pack(pady=(0, 18))
+        self.sexo_var.trace_add("write", lambda *a: self.error.config(text=""))
 
         tk.Label(
             card, text="Horas semanales de videojuegos (computador y celular)",
@@ -91,7 +92,7 @@ class PantallaBienvenida(tk.Frame):
 
     def iniciar(self):
         nombre = self.campo_nombre.get().strip()
-        genero = self.genero_var.get()
+        sexo = self.sexo_var.get()
         horas = self._leer_horas()
         dispositivo = self.dispositivo_var.get()
         errores = []
@@ -100,14 +101,16 @@ class PantallaBienvenida(tk.Frame):
         if horas is None:
             self.campo_horas.marcar_error()
             errores.append("Horas: ingresa un número entre 0 y 168 (ej: 10 o 7,5)")
+        if not sexo:
+            errores.append("Indica tu sexo biológico")
         if not dispositivo:
             errores.append("Indica si jugarás con mouse o touchpad")
         self.error.config(text="\n".join(errores))
-        if not nombre or horas is None or not dispositivo:
+        if not nombre or horas is None or not sexo or not dispositivo:
             return
         self.pack_forget()
         self.controlador.iniciar_participante(
-            nombre, genero, self.config_app, horas, dispositivo
+            nombre, sexo, self.config_app, horas, dispositivo
         )
 
     def _leer_horas(self):
@@ -133,6 +136,7 @@ class VentanaConfiguracion(tk.Toplevel):
         ("Pausa corta (segundos)", "pausa_corta_ms", 1, 300, 1000),
         ("Pausa larga (segundos)", "pausa_larga_ms", 1, 600, 1000),
         ("Tamaño frutos · Recolección", "radio_pelota", 5, 100, None),
+        ("Diferencia de color · Recolección (ΔE)", "delta_e_recoleccion", 3, 15, None),
         ("Tamaño objetivo · Caza", "tamaño_ave", 5, 100, None),
         ("Velocidad · Caza", "velocidad_pelota", 1, 30, None),
     ]

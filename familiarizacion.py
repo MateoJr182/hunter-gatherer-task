@@ -12,6 +12,7 @@ import random
 import tkinter as tk
 
 import tema
+from colores import DELTA_E_POR_DEFECTO, paleta
 from tema import Boton, tarjeta
 from juego_caza import JuegoCaza, _mezclar
 from juego_recoleccion import JuegoRecoleccion
@@ -47,7 +48,7 @@ INSTRUCCIONES = {
 
 
 # --------------------------------------------------------------------------- dibujos
-def dibujar_ejemplo_recoleccion(c, w, h):
+def dibujar_ejemplo_recoleccion(c, w, h, delta_e=DELTA_E_POR_DEFECTO):
     """Miniatura del juego de Recolección: frutos iguales y uno de tono distinto."""
     c.create_rectangle(0, 0, w, h, fill="#F5F2EB", outline="")
     rama = "#6D4C41"
@@ -61,7 +62,8 @@ def dibujar_ejemplo_recoleccion(c, w, h):
         c.create_line(w * x0, h * y0, w * x1, h * y1, width=g, fill=rama, capstyle=tk.ROUND)
 
     r = max(6, round(min(w, h) / 13))
-    distractor, objetivo = "#4A148C", "#7B1FA2"
+    # Mismo par de colores (morado) y misma diferencia que en el juego real
+    _, distractor, objetivo = dict((p[0], p) for p in paleta(delta_e))["morado"]
     posiciones = [
         (0.22, 0.30), (0.10, 0.12), (0.36, 0.45), (0.30, 0.80), (0.48, 0.12),
         (0.80, 0.24), (0.92, 0.42), (0.66, 0.42), (0.72, 0.78), (0.58, 0.20),
@@ -112,14 +114,11 @@ def dibujar_ejemplo_caza(c, w, h, escala=1.0):
     )
 
 
-DIBUJOS = {"recoleccion": dibujar_ejemplo_recoleccion, "caza": dibujar_ejemplo_caza}
-
-
 # --------------------------------------------------------------------------- pantallas
 class PantallaIntroFamiliarizacion(tk.Frame):
     """Presenta los dos modos de juego (en el orden en que se practicarán)."""
 
-    def __init__(self, parent, orden, intentos, al_continuar):
+    def __init__(self, parent, orden, intentos, al_continuar, delta_e=DELTA_E_POR_DEFECTO):
         super().__init__(parent, bg=tema.FONDO)
         centro = tk.Frame(self, bg=tema.FONDO)
         centro.place(relx=0.5, rely=0.5, anchor="center")
@@ -151,7 +150,10 @@ class PantallaIntroFamiliarizacion(tk.Frame):
             ).pack(pady=(2, 10))
             lienzo = tk.Canvas(card, width=260, height=150, highlightthickness=0, bg=tema.TARJETA)
             lienzo.pack(padx=20)
-            DIBUJOS[juego](lienzo, 260, 150)
+            if juego == "recoleccion":
+                dibujar_ejemplo_recoleccion(lienzo, 260, 150, delta_e)
+            else:
+                dibujar_ejemplo_caza(lienzo, 260, 150)
             tk.Label(
                 card, text=info["resumen"], font=tema.fuente(12),
                 bg=tema.TARJETA, fg=tema.TEXTO, justify="center",
@@ -163,7 +165,8 @@ class PantallaIntroFamiliarizacion(tk.Frame):
 class PantallaInstrucciones(tk.Frame):
     """Instrucciones detalladas de un juego antes de sus intentos de práctica."""
 
-    def __init__(self, parent, juego, numero, total, intentos, al_comenzar):
+    def __init__(self, parent, juego, numero, total, intentos, al_comenzar,
+                 delta_e=DELTA_E_POR_DEFECTO):
         super().__init__(parent, bg=tema.FONDO)
         info = INSTRUCCIONES[juego]
         centro = tk.Frame(self, bg=tema.FONDO)
@@ -183,7 +186,7 @@ class PantallaInstrucciones(tk.Frame):
         lienzo = tk.Canvas(card, width=560, height=170, highlightthickness=0, bg=tema.TARJETA)
         lienzo.pack(padx=24, pady=(20, 6))
         if juego == "recoleccion":
-            x, y, r = dibujar_ejemplo_recoleccion(lienzo, 560, 170)
+            x, y, r = dibujar_ejemplo_recoleccion(lienzo, 560, 170, delta_e)
             # Señala el fruto objetivo
             lienzo.create_oval(x - r - 6, y - r - 6, x + r + 6, y + r + 6, outline=tema.VERDE, width=3)
             lienzo.create_text(
@@ -257,6 +260,10 @@ class SesionFamiliarizacion:
         self._feedback_id = None
 
     @property
+    def _delta_e(self):
+        return getattr(self.config, "delta_e_recoleccion", DELTA_E_POR_DEFECTO)
+
+    @property
     def total_intentos(self):
         return self.config.intentos_familiarizacion
 
@@ -275,7 +282,8 @@ class SesionFamiliarizacion:
         # así que la práctica no altera el orden ni los estímulos del experimento.
         random.seed()
         self._mostrar(
-            PantallaIntroFamiliarizacion, self.orden, self.total_intentos, self._mostrar_instrucciones
+            PantallaIntroFamiliarizacion, self.orden, self.total_intentos,
+            self._mostrar_instrucciones, self._delta_e,
         )
 
     def _mostrar_instrucciones(self):
@@ -283,7 +291,7 @@ class SesionFamiliarizacion:
         self.intento = 0
         self._mostrar(
             PantallaInstrucciones, juego, self.idx_juego + 1, len(self.orden),
-            self.total_intentos, self._lanzar_intento,
+            self.total_intentos, self._lanzar_intento, self._delta_e,
         )
 
     def _lanzar_intento(self):
@@ -293,7 +301,7 @@ class SesionFamiliarizacion:
         vista.iniciar()
 
     # Llamado por los juegos al terminar cada intento (misma firma que el controlador)
-    def registrar_resultado(self, precision, latencia):
+    def registrar_resultado(self, precision, latencia, estimulo=None):
         self.intento += 1
         self._mostrar(PantallaFeedback, precision == 1, self.intento, self.total_intentos)
         self._feedback_id = self.root.after(self.DURACION_FEEDBACK_MS, self._siguiente)

@@ -4,10 +4,13 @@ import random
 import time
 import math
 
+from colores import DELTA_E_POR_DEFECTO, paleta
+
 
 # Colores de hojas: tonos apagados (salvia, oliva claro, verde agua, caqui) elegidos para quedar
 # lejos de TODOS los colores de frutos (rojo, azul, morado, naranja, verde) y del fondo.
-# Distancia perceptual (CIELAB) mínima a cualquier fruto: ΔE > 40.
+# Con la paleta calibrada (colores.py), la distancia CIEDE2000 mínima entre una hoja y
+# cualquier fruto es ΔE00 ≈ 15.6, más del doble que la diferencia objetivo-distractor (9).
 COLORES_HOJA = ["#A8C3A0", "#C3CA94", "#8FB5A8", "#D9D1A0", "#B9C9B0", "#A5BFA3"]
 
 
@@ -20,6 +23,7 @@ class JuegoRecoleccion(tk.Frame):
         self.start_time = 0
         self.posiciones_ramas = []
         self.segmentos_ramas = []
+        self.estimulo = {}
 
     def iniciar(self):
         self.canvas.delete("all")
@@ -60,15 +64,17 @@ class JuegoRecoleccion(tk.Frame):
         r = self.controlador.config.radio_pelota
         d = r * 2
 
-        colores_disponibles = [
-            ("red", "#fa5555"),
-            ("blue", "#005dbb"),
-            ("#4A148C", "#7B1FA2"),
-            ("#E65100", "#FFB74D"),
-            ("#1B5E20", "#4CAF50"),
-        ]
-
-        color_distractor, color_target = random.choice(colores_disponibles)
+        # Paleta calibrada: misma diferencia percibida (ΔE00) entre objetivo y distractor en
+        # los cinco colores (ver colores.py). Son 5 opciones, igual que antes, así que
+        # random.choice consume la secuencia aleatoria exactamente igual.
+        delta_e = getattr(self.controlador.config, "delta_e_recoleccion", DELTA_E_POR_DEFECTO)
+        nombre_color, color_distractor, color_target = random.choice(paleta(delta_e))
+        # Se registra en el CSV para analizar el desempeño por color
+        self.estimulo = {
+            "color": nombre_color,
+            "color_distractor": color_distractor,
+            "color_objetivo": color_target,
+        }
 
         # 2. Filtrado espacial para evitar superposición de los frutos
         posiciones_elegidas = []
@@ -228,12 +234,12 @@ class JuegoRecoleccion(tk.Frame):
     def acierto(self, event):
         latencia = (time.time() - self.start_time) * 1000
         self.canvas.unbind("<Button-1>")
-        self.controlador.registrar_resultado(1, latencia)
+        self.controlador.registrar_resultado(1, latencia, self.estimulo)
 
     def fallo(self, event):
         latencia = (time.time() - self.start_time) * 1000
         self.canvas.unbind("<Button-1>")
-        self.controlador.registrar_resultado(0, latencia)
+        self.controlador.registrar_resultado(0, latencia, self.estimulo)
 
     def clic_fondo(self, event):
         items = self.canvas.find_withtag("current")

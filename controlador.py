@@ -12,7 +12,7 @@ class ExperimentController:
     def __init__(self, root):
         self.root = root
         self.participante_id = None
-        self.genero = None
+        self.sexo = None  # sexo biológico: "F" o "M"
         self.horas_juego = None
         self.dispositivo = None  # "mouse" o "touchpad"
         self.hizo_practica = 0  # 1 si completó la fase de familiarización
@@ -24,9 +24,9 @@ class ExperimentController:
         self.intento_actual = 0
         self.bloque_actual = 1
         
-    def iniciar_participante(self, nombre, genero, config_app, horas_juego=None, dispositivo=None):
+    def iniciar_participante(self, nombre, sexo, config_app, horas_juego=None, dispositivo=None):
         self.participante_id = nombre
-        self.genero = genero
+        self.sexo = sexo  # sexo biológico (variable independiente del estudio)
         # Covariables de control: horas semanales de videojuegos (computador y celular)
         # y dispositivo con el que juega (mouse o touchpad)
         self.horas_juego = horas_juego
@@ -103,15 +103,15 @@ class ExperimentController:
 
         self.lanzar_siguiente_intento()
 
-    def registrar_resultado(self, precision, latencia):
+    def registrar_resultado(self, precision, latencia, estimulo=None):
         juego = self.orden_juegos[self.juego_actual_idx]
         
         # Guardar en CSV
         self.logger.registrar(
-            self.participante_id, self.genero, self.semilla_actual, 
+            self.participante_id, self.sexo, self.semilla_actual, 
             juego, self.bloque_actual, self.intento_actual + 1, 
             precision, latencia, self.horas_juego,
-            self.dispositivo, self.hizo_practica,
+            self.dispositivo, self.hizo_practica, estimulo,
         )
         
         # Guardar en memoria para el resumen final
@@ -161,7 +161,7 @@ class ExperimentController:
     def reiniciar_experimento(self):
         self.limpiar_pantalla()
         self.participante_id = None
-        self.genero = None
+        self.sexo = None
         self.horas_juego = None
         self.dispositivo = None
         self.hizo_practica = 0
